@@ -503,12 +503,20 @@ function topBar() {
 }
 function loginView() {
   const reg = S.authTab === 'reg', guest = S.authTab === 'guest', tab = (k, t) => `<button class="pill ${S.authTab === k ? 'on' : ''}" onclick="setAuthTab('${k}')">${t}</button>`;
-  return `<div class="wrap">${topBar()}<div class="home"><div class="panel"><h3 style="font-size:22px">${T('Đăng nhập', 'Log in')}</h3>
-  <div style="margin:6px 0 12px"><span class="seg">${tab('login', T('Đăng nhập', 'Log in'))}${tab('reg', T('Tạo tài khoản', 'Sign up'))}${tab('guest', T('Khách', 'Guest'))}</span></div>
-  <div class="lab">${T('TÊN CỦA BẠN', 'YOUR NAME')}</div><input type="text" id="an" maxlength="16" autocomplete="username" placeholder="Khải, Uyên...">
-  ${guest ? '' : `<div class="lab" style="margin-top:10px">${T('MẬT KHẨU', 'PASSWORD')}</div><input type="password" id="ap" autocomplete="${reg ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')doAuth()">`}
-  <div style="height:14px"></div><button class="btn" style="width:100%" onclick="doAuth()">${guest ? T('Chơi với tư cách khách', 'Play as guest') : reg ? T('Tạo tài khoản', 'Create account') : T('Đăng nhập', 'Log in')}</button>
-  <p class="tip" style="font-size:12px;margin-top:12px">${guest ? T('Chơi nhanh chỉ cần tên, không mật khẩu. Khách không có thống kê được lưu.', 'Quick play with just a name, no password. Guests don’t get saved stats.') : T('Tài khoản và thống kê được lưu trên máy tính của chủ game (không đưa lên internet). Mật khẩu từ 4 ký tự.', 'Accounts and stats are saved on the game host’s computer (not uploaded anywhere). Password: 4+ characters.')}</p></div></div></div>`;
+  const title = guest ? T('Vào nhanh', 'Quick entry') : reg ? T('Lập hồ sơ mới', 'Open a new file') : T('Chào mừng trở lại', 'Welcome back');
+  const sub = guest ? T('Chỉ cần một cái tên để bước vào dinh thự.', 'Just a name to step into the manor.') : reg ? T('Tạo hồ sơ thám tử để lưu thống kê của bạn.', 'Create a detective file to keep your stats.') : T('Đăng nhập để tiếp tục điều tra.', 'Log in to continue the investigation.');
+  const ico = (d) => `<svg class="fi" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const iUser = ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'), iKey = ico('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>');
+  return `<div class="wrap">${topBar()}<div class="home auth"><div class="gate">
+  <div class="crest"><svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="27" cy="27" r="14"/><path d="M37 37l15 15"/><path d="M20 27a7 7 0 0 1 7-7" opacity=".6"/></svg></div>
+  <div class="brand">MurdleGamr</div><div class="orn"><i></i><b>◆</b><i></i></div>
+  <h3>${title}</h3><p class="sub">${sub}</p>
+  <div class="seg">${tab('login', T('Đăng nhập', 'Log in'))}${tab('reg', T('Tạo tài khoản', 'Sign up'))}${tab('guest', T('Khách', 'Guest'))}</div>
+  <label class="fld"><span class="lab">${T('TÊN CỦA BẠN', 'YOUR NAME')}</span><span class="inp">${iUser}<input type="text" id="an" maxlength="16" autocomplete="username" placeholder="Khải, Uyên..." ${guest ? 'onkeydown="if(event.key===\'Enter\')doAuth()"' : ''}></span></label>
+  ${guest ? '' : `<label class="fld"><span class="lab">${T('MẬT KHẨU', 'PASSWORD')}</span><span class="inp">${iKey}<input type="password" id="ap" autocomplete="${reg ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')doAuth()"></span></label>`}
+  <button class="btn gobtn" onclick="doAuth()">${guest ? T('Chơi với tư cách khách', 'Play as guest') : reg ? T('Tạo tài khoản', 'Create account') : T('Đăng nhập', 'Log in')} <span aria-hidden="true">→</span></button>
+  <p class="tip">${guest ? T('Khách không có thống kê được lưu.', 'Guests don’t get saved stats.') : T('Tài khoản và thống kê được lưu trên máy tính của chủ game (không đưa lên internet). Mật khẩu từ 4 ký tự.', 'Accounts and stats are saved on the game host’s computer (not uploaded anywhere). Password: 4+ characters.')}</p>
+  </div></div></div>`;
 }
 function homeView() {
   if (!S.acct && !S.guest) return loginView();
