@@ -639,3 +639,34 @@ html:has(.lobby){background:#0c241b}
 /* panels stay dark green, softer rail */
 .felt .panel{border-color:#c9a24a55}.felt .panel h3{font-family:Georgia,serif;color:#f3e3b5}
 .felt .tray{margin-top:38px}
+
+/* ===== pop-ups + game-over: case-file paper ===== */
+#modal .back{background:rgba(6,18,12,.82)}
+#modal .box{background:linear-gradient(#e2d3ab,#d8c898);color:#221d15;border:0;border-left:6px solid #b9a56f;border-radius:4px 14px 14px 14px;box-shadow:0 18px 40px #000b}
+#modal .box h2,#modal .box h3,#modal .box h4{color:#221d15;font-family:Georgia,'Times New Roman',serif}
+#modal .box .lab{color:#5b4f37}
+.intro h2{color:#221d15}.intro .sub{color:#5b4f37}
+.tipbox{background:#efe3bd;border:1px dashed #6d5f3f;color:#221d15}.tipbox b{color:#a3302a}
+#modal .box .btn{background:#221d15;color:#e2d3ab;border:0}
+#modal .box .btn.sec{background:transparent;color:#221d15;border:1.5px solid #6d5f3f}
+#modal .box .btn.red{background:transparent;color:#a3302a;border:3px double #a3302a;font:800 16px Georgia,serif;transform:rotate(-2deg)}
+#modal .box .btn.big{color:#e2d3ab;font-family:Georgia,serif;letter-spacing:.03em}
+#modal .box .btn:focus-visible{outline:3px solid #f3d27a;outline-offset:2px}
+.cfmbox.danger{border-left-color:#a3302a}
+#modal .box .tbl td,#modal .box .tbl th{border-bottom-color:#b9a56f}
+#modal .box a{color:#a3302a}
+/* panels on the felt (prompts + game over) */
+.felt .panel{background:linear-gradient(#e2d3ab,#d8c898);color:#221d15;border:0;border-left:6px solid #b9a56f;border-radius:4px 14px 14px 14px;box-shadow:0 10px 22px #0008}
+.felt .panel h3{color:#221d15}
+.felt .panel .lab{color:#5b4f37}
+.felt .panel .btn.sec{background:transparent;color:#221d15;border:1.5px solid #6d5f3f}
+.felt .panel .btn:not(.sec):not(.red){background:#221d15;color:#e2d3ab}
+.felt .panel .btn.red{background:transparent;color:#a3302a;border:3px double #a3302a;font-family:Georgia,serif;font-weight:800}
+.felt .panel .tbl td,.felt .panel .tbl th{border-bottom-color:#b9a56f}
+.felt .panel .cd{color:#a3302a;font-weight:800}
+.felt .win{background:#e2d3ab;color:#a3302a;border:3px double #a3302a;font:800 22px Georgia,serif;text-align:center;transform:rotate(-1deg);box-shadow:0 8px 18px #0007}
+.felt .rrow{background:#efe3bd;border:1px solid #b9a56f;color:#221d15}
+.felt .rrow.rw{border-color:#a3302a;background:#a3302a14;color:#221d15}
+.felt .rhand{border-bottom-color:#b9a56f}.felt .rhand.sol{background:#a3302a14}
+.felt .tlr{color:#a3302a}.felt .tli{border-left-color:#b9a56f;background:#0000000a}
+.felt .hempty{color:#5b4f37}
