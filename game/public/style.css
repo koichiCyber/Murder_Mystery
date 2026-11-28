@@ -670,3 +670,18 @@ html:has(.lobby){background:#0c241b}
 .felt .rhand{border-bottom-color:#b9a56f}.felt .rhand.sol{background:#a3302a14}
 .felt .tlr{color:#a3302a}.felt .tli{border-left-color:#b9a56f;background:#0000000a}
 .felt .hempty{color:#5b4f37}
+
+/* ===== card v2: evidence tag frame + manila card back ===== */
+.card{background:linear-gradient(#f4ead0,#ead9b0);border-color:var(--c);box-shadow:0 0 0 1.5px #221d15,0 6px 14px #0007}
+.card::after{inset:5px;border:1px dashed color-mix(in srgb,var(--c) 45%,transparent);border-radius:7px}
+.card .hd{position:relative;background:var(--c);background-image:none;color:#f6ecd2;padding:7px 36px 7px 12px;font:700 13px/1 Georgia,'Times New Roman',serif;letter-spacing:.02em;justify-content:flex-start;gap:10px;border-bottom:2px solid #221d15}
+.card .hd::after{content:'';position:absolute;right:12px;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:radial-gradient(#00000099 45%,#00000033 70%);box-shadow:0 0 0 2px #f6ecd299,inset 0 1px 2px #000}
+.card .art{background:#fffaf0;padding:3px;border:1px solid #221d15;border-radius:3px;box-shadow:0 2px 5px #0004}
+.card .art>*{border-radius:1px}
+.card .nm{font:800 21px/1.15 Georgia,'Times New Roman',serif;color:#221d15}
+.card .rule{width:64%;height:0;border-top:2px dotted var(--c);background:none;margin:4px 0}
+.card .tg{font:italic 12px/1.3 Georgia,serif;color:#5b4f37}
+.card .ab{color:#221d15}
+.card .sub{font-family:Georgia,serif}
+.rv-back,.flyc .fb{background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 232 325'%3E%0A%3Cdefs%3E%3Cpattern id='p' width='6' height='6' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'%3E%3Cline x1='0' y1='0' x2='0' y2='6' stroke='%23b9a56f' stroke-width='1' opacity='.45'/%3E%3C/pattern%3E%3C/defs%3E%0A%3Crect width='232' height='325' fill='%23dccb9c'/%3E%3Crect width='232' height='325' fill='url(%23p)'/%3E%0A%3Crect x='9' y='9' width='214' height='307' rx='7' fill='none' stroke='%23221d15' stroke-width='2.5'/%3E%0A%3Crect x='15' y='15' width='202' height='295' rx='4' fill='none' stroke='%23221d15' stroke-width='1' stroke-dasharray='3 3'/%3E%0A%3Cg transform='rotate(-8 116 140)' fill='none' stroke='%23a3302a'%3E%0A%3Ccircle cx='116' cy='140' r='62' stroke-width='4'/%3E%3Ccircle cx='116' cy='140' r='54' stroke-width='1.5'/%3E%0A%3Ccircle cx='108' cy='132' r='20' stroke-width='5'/%3E%3Cpath d='M123 147l22 22' stroke-width='7' stroke-linecap='round'/%3E%0A%3C/g%3E%0A%3Ctext x='116' y='238' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-style='italic' font-size='22' fill='%23221d15'%3EMurdleGamr%3C/text%3E%0A%3Cpath d='M70 252h92' stroke='%23221d15' stroke-width='1.2' stroke-dasharray='2 3'/%3E%0A%3Ctext x='116' y='272' text-anchor='middle' font-family='Georgia,serif' font-size='12' fill='%235b4f37'%3EH%E1%BB%93 s%C6%A1 v%E1%BB%A5 %C3%A1n%3C/text%3E%0A%3C/svg%3E") center/cover no-repeat;border:2px solid #221d15;border-radius:12px;box-shadow:0 10px 40px #000}
+.rv-back span,.flyc .fb span{display:none}
