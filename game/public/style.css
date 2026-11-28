@@ -526,3 +526,28 @@ body:has(.lobby){background:radial-gradient(ellipse at 50% 0%,#3a2a4f 0%,#1a1528
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:820px){.lobby{grid-template-columns:1fr}.opts{grid-template-columns:1fr}.codebox .ch{width:46px;height:58px;font-size:30px}}
 .tgl{justify-content:flex-start;width:100%;text-align:left}
+
+/* ===== login v2: case file on the felt ===== */
+html:has(.auth){background:#0c241b}
+body:has(.auth){min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#1f5a41 0%,#143d2c 50%,#0a1f16 100%)}
+.home.auth{max-width:480px;margin:5vh auto}
+.dossier{--paper:#e2d3ab;--paper2:#c4b385;--ink:#221d15;--stampred:#a3302a;position:relative;filter:drop-shadow(0 18px 28px #000a)}
+.ftabs{display:flex;gap:4px;padding-left:14px}
+.ftab{border:0;padding:9px 16px 8px;border-radius:10px 10px 0 0;background:var(--paper2);color:#4a402c;font:600 14px/1 Georgia,'Times New Roman',serif;margin-top:6px;transition:margin .12s}
+.ftab:hover{margin-top:3px}
+.ftab.on{background:var(--paper);color:var(--ink);margin-top:0;padding-top:12px;font-weight:700}
+.ftab:focus-visible,.stamp:focus-visible{outline:3px solid #f3d27a;outline-offset:2px}
+.sheet{background:linear-gradient(var(--paper),#d8c898);color:var(--ink);border-radius:4px 14px 14px 14px;padding:26px 28px 22px;border-left:6px solid #b9a56f}
+.sheet h2{font:700 26px/1.15 Georgia,'Times New Roman',serif;margin:0 0 4px;color:var(--ink)}
+.sheet .ds{margin:0 0 22px;color:#5b4f37;font-size:14px;max-width:34ch}
+.line{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.line span{flex:none;width:76px;font:600 14px Georgia,serif;color:#5b4f37}
+.line input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1.5px solid #6d5f3f;border-radius:0;padding:6px 2px;color:var(--ink);font:500 18px 'Courier New',ui-monospace,monospace}
+.line input::placeholder{color:#8d7f5c}
+.line input:focus{outline:0;border-bottom-color:var(--stampred);box-shadow:0 2px 0 var(--stampred)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:26px}
+.foot .tip{margin:0;font-size:12px;line-height:1.45;color:#5b4f37;max-width:24ch}
+.stamp{flex:none;transform:rotate(-5deg);background:transparent;color:var(--stampred);border:3px double var(--stampred);border-radius:8px;padding:10px 20px;font:800 18px Georgia,serif;letter-spacing:.04em;opacity:.92;cursor:pointer;transition:transform .08s,opacity .15s}
+.stamp:hover{opacity:1;background:#a3302a14}
+.stamp:active{transform:rotate(-5deg) scale(.9)}
+@media(max-width:480px){.home.auth{margin:4vh auto}.sheet{padding:22px 18px 18px}.line span{width:64px}.foot{flex-direction:column-reverse;align-items:flex-end}.foot .tip{max-width:none;align-self:stretch}}

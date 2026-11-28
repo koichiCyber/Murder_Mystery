@@ -502,21 +502,18 @@ function topBar() {
   return `<div class="top"><h1>MurdleGamr</h1><div class="r">${v ? `<span class="pill room">${T('Phòng', 'Room')} <b>${esc(v.code)}</b></span>` : ''}${M.tracks.length ? MU : ''}<span class="seg">${L('vi', 'VI')}${L('en', 'EN')}</span>${v ? `<button class="pill rules" onclick="showRules()">${T('Luật', 'Rules')}</button><button class="pill leave" onclick="leaveAsk()">${T('Rời', 'Leave')}</button>` : ''}</div></div>`;
 }
 function loginView() {
-  const reg = S.authTab === 'reg', guest = S.authTab === 'guest', tab = (k, t) => `<button class="pill ${S.authTab === k ? 'on' : ''}" onclick="setAuthTab('${k}')">${t}</button>`;
-  const title = guest ? T('Vào nhanh', 'Quick entry') : reg ? T('Lập hồ sơ mới', 'Open a new file') : T('Chào mừng trở lại', 'Welcome back');
-  const sub = guest ? T('Chỉ cần một cái tên để bước vào dinh thự.', 'Just a name to step into the manor.') : reg ? T('Tạo hồ sơ thám tử để lưu thống kê của bạn.', 'Create a detective file to keep your stats.') : T('Đăng nhập để tiếp tục điều tra.', 'Log in to continue the investigation.');
-  const ico = (d) => `<svg class="fi" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  const iUser = ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'), iKey = ico('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>');
-  return `<div class="wrap">${topBar()}<div class="home auth"><div class="gate">
-  <div class="crest"><svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="27" cy="27" r="14"/><path d="M37 37l15 15"/><path d="M20 27a7 7 0 0 1 7-7" opacity=".6"/></svg></div>
-  <div class="brand">MurdleGamr</div><div class="orn"><i></i><b>◆</b><i></i></div>
-  <h3>${title}</h3><p class="sub">${sub}</p>
-  <div class="seg">${tab('login', T('Đăng nhập', 'Log in'))}${tab('reg', T('Tạo tài khoản', 'Sign up'))}${tab('guest', T('Khách', 'Guest'))}</div>
-  <label class="fld"><span class="lab">${T('TÊN CỦA BẠN', 'YOUR NAME')}</span><span class="inp">${iUser}<input type="text" id="an" maxlength="16" autocomplete="username" placeholder="Khải, Uyên..." ${guest ? 'onkeydown="if(event.key===\'Enter\')doAuth()"' : ''}></span></label>
-  ${guest ? '' : `<label class="fld"><span class="lab">${T('MẬT KHẨU', 'PASSWORD')}</span><span class="inp">${iKey}<input type="password" id="ap" autocomplete="${reg ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')doAuth()"></span></label>`}
-  <button class="btn gobtn" onclick="doAuth()">${guest ? T('Chơi với tư cách khách', 'Play as guest') : reg ? T('Tạo tài khoản', 'Create account') : T('Đăng nhập', 'Log in')} <span aria-hidden="true">→</span></button>
-  <p class="tip">${guest ? T('Khách không có thống kê được lưu.', 'Guests don’t get saved stats.') : T('Tài khoản và thống kê được lưu trên máy tính của chủ game (không đưa lên internet). Mật khẩu từ 4 ký tự.', 'Accounts and stats are saved on the game host’s computer (not uploaded anywhere). Password: 4+ characters.')}</p>
-  </div></div></div>`;
+  const reg = S.authTab === 'reg', guest = S.authTab === 'guest', tab = (k, t) => `<button class="ftab ${S.authTab === k ? 'on' : ''}" role="tab" aria-selected="${S.authTab === k}" onclick="setAuthTab('${k}')">${t}</button>`;
+  const title = guest ? T('Vào nhanh', 'Quick entry') : reg ? T('Lập hồ sơ thám tử', 'Open a detective file') : T('Hồ sơ thám tử', 'Detective file');
+  const sub = guest ? T('Chỉ cần một cái tên. Khách không có thống kê được lưu.', 'A name is all it takes. Guests don’t get saved stats.') : reg ? T('Thống kê của bạn được lưu trong hồ sơ này.', 'Your stats are kept in this file.') : T('Đăng nhập để mở lại hồ sơ của bạn.', 'Log in to reopen your file.');
+  const go = guest ? T('Vào chơi', 'Play') : reg ? T('Lập hồ sơ', 'Create file') : T('Đăng nhập', 'Log in');
+  return `<div class="wrap">${topBar()}<div class="home auth"><div class="dossier">
+  <div class="ftabs" role="tablist">${tab('login', T('Đăng nhập', 'Log in'))}${tab('reg', T('Tạo hồ sơ', 'Sign up'))}${tab('guest', T('Khách', 'Guest'))}</div>
+  <form class="sheet" onsubmit="doAuth();return false">
+    <h2>${title}</h2><p class="ds">${sub}</p>
+    <label class="line"><span>${T('Tên', 'Name')}</span><input type="text" id="an" maxlength="16" autocomplete="username" placeholder="Khải, Uyên…"></label>
+    ${guest ? '' : `<label class="line"><span>${T('Mật khẩu', 'Password')}</span><input type="password" id="ap" autocomplete="${reg ? 'new-password' : 'current-password'}"></label>`}
+    <div class="foot"><p class="tip">${guest ? '' : T('Lưu trên máy tính của chủ game, không đưa lên internet. Mật khẩu từ 4 ký tự.', 'Saved on the game host’s computer, not uploaded anywhere. Password: 4+ characters.')}</p><button type="submit" class="stamp">${go}</button></div>
+  </form></div></div></div>`;
 }
 function homeView() {
   if (!S.acct && !S.guest) return loginView();
