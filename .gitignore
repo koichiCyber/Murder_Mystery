@@ -6,3 +6,4 @@ __pycache__/
 launcher-settings.json
 game/node/
 game/data/
+playtest/shots/
