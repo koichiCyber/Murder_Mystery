@@ -92,6 +92,7 @@ function firstAlive(room) { const i = room.players.findIndex(p => !room.g.elim[p
 function nextTurn(room) {
   const g = room.g, u = g.ult, n = room.players.length;
   if (room.phase !== 'play') return;
+  if (u.extra > 0 && g.elim[room.players[g.turn].id]) u.extra = 0; // framed player went out during the first turn: drop the second
   if (u.extra > 0) { u.extra--; beginTurn(room); X.pub(room, `${room.players[g.turn].name} đi lượt thứ hai liên tiếp (bị Đổ tội).`, `${room.players[g.turn].name} takes a second turn in a row (framed).`); return; }
   let i = g.turn, wrapped = false;
   for (let k = 0; k < n; k++) { i = (i + 1) % n; if (i === 0) wrapped = true; if (!g.elim[room.players[i].id]) break; }
@@ -252,7 +253,7 @@ function actInner(room, p, a) {
       if (g.roles[me] === 'detective') return E('Thám tử không được dùng Lời khai giả.', 'The Detective cannot use False testimony.');
       const c = A().find(x => type(x) === 'false'); if (!c) return E('Bạn không có lá này.', 'You do not have that card.');
       u.acts[me] = A().filter(x => x !== c); u.discard.push(c);
-      if (pd.h) pd.h.passed.push(me); pd.pos++;
+      if (pd.h) { pd.h.passed.push(me); (pd.h.ft = pd.h.ft || []).push(me); } pd.pos++; // ft: public False-testimony passes (they may hold a card)
       X.pub(room, `${X.nameOf(room, me)} dùng Lời khai giả: không cho xem gì.`, `${X.nameOf(room, me)} uses False testimony: shows nothing.`);
       X.findDisprover(room); u.ansUntil = now() + ANSWER;
       if (!pd.disprover) { if (pd.h) pd.h.done = true; X.pub(room, 'Không ai bác bỏ được giả thuyết!', 'Nobody could disprove the suggestion!'); g.pending = null; }
@@ -386,7 +387,7 @@ function view(room, me, v) {
   }
   v.secrets = secrets;
   v.used = g.used[me.id];
-  if (g.turn !== undefined && !g.elim[room.players[g.turn].id] && !g.pending && !g.rc && !u.window && u.sub === 'turn' && u.turnUntil) v.turnLeft = left(u.turnUntil);
+  if (room.phase === 'play' && g.turn !== undefined && !g.elim[room.players[g.turn].id] && !g.pending && !g.rc && !u.window && u.sub === 'turn' && u.turnUntil) v.turnLeft = left(u.turnUntil);
   const w = u.window;
   v.ult = {
     hard: u.hard, sub: u.sub, myActs: (u.acts[me.id] || []).slice(), pile: u.pile.length, discard: u.discard.length,
@@ -438,7 +439,7 @@ function botStep(room, p, v, b) {
     if (get('extra') && Math.random() < 0.5) { go({ type: 'ult_play', card: get('extra') }); return; }
     if (get('intuition') && Math.random() < 0.3) { go({ type: 'ult_play', card: get('intuition') }); return; }
     const bl = acts.filter(c => type(c) === 'blank'), pair = bl.length > 1 && bl.map(c => [c, bl.find(d => d !== c && d.split('_')[1][0] === c.split('_')[1][0])]).find(x => x[1]);
-    if (pair && Math.random() < 0.5) { go({ type: 'ult_play', cards: pair, target: X.pick(others().filter(x => (u.acts[x.id] || []).length)).id || others()[0].id }); return; }
+    if (pair && Math.random() < 0.5) { go({ type: 'ult_play', cards: pair, target: (X.pick(others().filter(x => (u.acts[x.id] || []).length)) || others()[0]).id }); return; }
   }
   if (g.t.suggests < g.t.max) {
     const sg = { s: X.pick(b.cand('s')), w: X.pick(b.cand('w')), l: X.pick(b.cand('l')) };

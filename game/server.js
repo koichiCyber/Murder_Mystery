@@ -49,6 +49,7 @@ let THEMES = { themes: {} };
 try { THEMES = JSON.parse(fs.readFileSync(path.join(PUB, 'themes.json'), 'utf8')); } catch (e) { console.error('themes.json missing'); }
 const nm = (id, room) => { const t = room && room.settings && THEMES.themes[room.settings.theme]; return (t && t.cards[id]) || NAMES[id]; };
 const TURN_C = parseInt(process.env.CLASSIC_TURN, 10) || 45000;
+const ANSWER_C = parseInt(process.env.CLASSIC_ANSWER, 10) || 60000; // a human who must show a card and does not: one is shown for them (like Ultima's ULT_ANSWER)
 
 function pub(room, vi, en) { room.log.push({ vi, en, r: room.g ? room.g.round : 0 }); if (room.log.length > 300) room.log.shift(); }
 function byId(room, id) { return room.players.find(p => p.id === id); }
@@ -63,7 +64,7 @@ function view(room, me) {
   if (!g) return v;
   v.rolesOn = g.rolesOn; v.teamMode = g.teamMode; v.round = g.round; v.maxRounds = room.settings.maxRounds;
   v.turnId = room.players[g.turn].id;
-  v.hist = (g.hist || []).map(h => ({ n: h.n, round: h.round, by: h.by, s: h.s, w: h.w, l: h.l, passed: h.passed, ans: h.ans, done: h.done }));
+  v.hist = (g.hist || []).map(h => ({ n: h.n, round: h.round, by: h.by, s: h.s, w: h.w, l: h.l, passed: h.passed, ft: h.ft || [], ans: h.ans, done: h.done }));
   v.hand = g.hands[me.id];
   v.myRole = g.rolesOn ? g.roles[me.id] : null;
   const secrets = [];
@@ -80,6 +81,7 @@ function view(room, me) {
   if (g.pending) {
     const pd = g.pending;
     v.pending = { suggester: pd.suggester, disprover: pd.disprover, s: pd.s, w: pd.w, l: pd.l, kind: pd.kind || 'suggest', cat: pd.cat || null, order: pd.order, pos: pd.pos, passed: pd.h ? pd.h.passed : [] };
+    if (!g.ult && pd.ansUntil) v.pending.ansLeft = Math.max(0, Math.ceil((pd.ansUntil - Date.now()) / 1000));
     if (pd.disprover === me.id) { v.pending.match = pd.match; v.pending.canLie = !g.ult && CFG.accWithhold && pd.kind !== 'reveal' && g.rolesOn && g.roles[me.id] === 'accomplice' && !g.used[me.id].lie; }
   }
   if (g.ult) U.view(room, me, v);
@@ -236,7 +238,7 @@ function act(room, p, a) {
       if (!isHost || room.phase !== 'lobby') return E('Chỉ chủ phòng mới đổi được.', 'Only the host can change this.');
       room.settings.roles = !!a.roles;
       room.settings.mode = a.mode === 'ffa' ? 'ffa' : 'team';
-      room.settings.maxRounds = Math.max(4, Math.min(20, parseInt(a.maxRounds, 10) || 8));
+      room.settings.maxRounds = Math.max(4, Math.min(20, parseInt(a.maxRounds, 10) || room.settings.maxRounds || CFG.rounds));
       room.settings.game = a.game === 'ultima' ? 'ultima' : 'classic';
       room.settings.ulevel = a.ulevel === 'normal' ? 'normal' : 'hard';
       room.settings.theme = THEMES.themes[a.theme] ? a.theme : 'classic';
@@ -398,6 +400,26 @@ function act(room, p, a) {
   return E('Hành động không hợp lệ.', 'Unknown action.');
 }
 
+// A human leaves: in the lobby the seat is freed; in a game a bot takes over the seat. The host role passes to another human.
+function leaveRoom(room, p) {
+  for (const res of p.conns) { try { res.end(); } catch (e) {} }
+  p.conns.clear(); p.token = tok();
+  if (room.phase === 'lobby') room.players = room.players.filter(x => x !== p);
+  else if (!p.bot) {
+    p.bot = true; p.brain = new Brain();
+    if (room.g && room.g.rc) room.g.rc.ready[p.id] = true;
+    if (room.phase === 'play') pub(room, `${p.name} đã rời phòng. Máy sẽ chơi thay.`, `${p.name} left the room. A bot plays their seat.`);
+  }
+  const humans = room.players.filter(x => !x.bot);
+  if (!humans.length) { if (room.botTimer) clearTimeout(room.botTimer); room.botTimer = null; delete rooms[room.code]; return; }
+  if (room.hostId === p.id || !byId(room, room.hostId) || byId(room, room.hostId).bot) {
+    const nh = humans.find(x => x.conns.size) || humans[0];
+    room.hostId = nh.id;
+    pub(room, `${nh.name} giờ là chủ phòng.`, `${nh.name} is now the host.`);
+  }
+  broadcast(room); room.botFails = 0; scheduleBots(room);
+}
+
 function startGame(room) {
   room.players.forEach(p => { if (p.bot) p.brain = new Brain(); });
   room.botFails = 0;
@@ -441,7 +463,15 @@ function classicTick(room) {
   const g = room.g, now = Date.now();
   if (!g || g.ult || g.rc || room.phase !== 'play' || g.over || !g.turnUntil) return false;
   const dt = now - (g.turnTick || now); g.turnTick = now;
-  if (g.pending) { g.turnUntil += dt; return false; }   // paused while a suggestion is being answered
+  if (g.pending) {   // turn clock paused while a suggestion is being answered
+    g.turnUntil += dt;
+    const pd = g.pending, d = pd.disprover && byId(room, pd.disprover);
+    if (pd.ansFor !== pd.disprover) { pd.ansFor = pd.disprover; pd.ansUntil = now + ANSWER_C; }
+    if (!d || d.bot || now < pd.ansUntil) return false;
+    pub(room, `${d.name} không trả lời kịp: tự động cho xem 1 lá.`, `${d.name} did not answer in time: a card is shown automatically.`);
+    act(room, d, { type: 'show', card: pd.match[0] });
+    return true;
+  }
   if (now < g.turnUntil) return false;
   const p = room.players[g.turn];
   pub(room, `${p.name} hết giờ. Lượt chuyển tiếp.`, `${p.name} ran out of time. Turn passes.`);
@@ -449,7 +479,14 @@ function classicTick(room) {
   return true;
 }
 U.init({ CARDS, pub, byId, nameOf, shuffle, pick, ri, E, okCard, nm, finish, findDisprover, act: (room, p, a) => act(room, p, a) });
-setInterval(() => { for (const c in rooms) { const r = rooms[c]; try { if (U.tick(r) | classicTick(r) | rcTick(r)) { broadcast(r); r.botFails = 0; scheduleBots(r); } } catch (e) { console.error('tick', e); } } }, 400);
+function hostTick(room) { // lobby host gone for 30 s (closed the tab): pass the host role to a connected human
+  const h = byId(room, room.hostId);
+  if (room.phase !== 'lobby' || (h && !h.bot && (h.conns.size || Date.now() - (h.seen || 0) < 30000))) return false;
+  const nh = room.players.find(x => !x.bot && x !== h && x.conns.size); if (!nh) return false;
+  room.hostId = nh.id; pub(room, `${nh.name} giờ là chủ phòng.`, `${nh.name} is now the host.`);
+  return true;
+}
+setInterval(() => { for (const c in rooms) { const r = rooms[c]; try { if (U.tick(r) | classicTick(r) | rcTick(r) | hostTick(r)) { broadcast(r); r.botFails = 0; scheduleBots(r); } } catch (e) { console.error('tick', e); } } }, 400);
 
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4' };
@@ -469,7 +506,7 @@ const server = http.createServer(async (req, res) => {
       if (!name) return json(res, 400, E('Hãy nhập tên.', 'Enter a name.'));
       const room = { code: code4(), phase: 'lobby', players: [], hostId: null, settings: { roles: true, mode: 'team', maxRounds: CFG.rounds, game: 'classic', ulevel: 'hard', theme: 'classic' }, g: null, log: [] };
       rooms[room.code] = room;
-      const p = { id: tok().slice(0, 8), name, token: tok(), conns: new Set(), acct: w ? w.key : null };
+      const p = { id: tok().slice(0, 8), name, token: tok(), conns: new Set(), acct: w ? w.key : null, seen: Date.now() };
       room.players.push(p); room.hostId = p.id;
       return json(res, 200, { code: room.code, token: p.token, id: p.id });
     }
@@ -483,7 +520,7 @@ const server = http.createServer(async (req, res) => {
       if (!name) return json(res, 400, E('Hãy nhập tên.', 'Enter a name.'));
       if (room.players.length >= capOf(room)) return json(res, 400, E(`Phòng đã đủ ${capOf(room)} người.`, `Room is full (${capOf(room)}).`));
       if (room.players.some(x => x.name.toLowerCase() === name.toLowerCase())) return json(res, 400, E('Tên này đã có người dùng.', 'That name is taken.'));
-      const p = { id: tok().slice(0, 8), name, token: tok(), conns: new Set(), acct: w ? w.key : null };
+      const p = { id: tok().slice(0, 8), name, token: tok(), conns: new Set(), acct: w ? w.key : null, seen: Date.now() };
       room.players.push(p); broadcast(room);
       return json(res, 200, { code: room.code, token: p.token, id: p.id });
     }
@@ -494,6 +531,12 @@ const server = http.createServer(async (req, res) => {
       broadcast(room);
       room.botFails = 0; scheduleBots(room);
       return json(res, r ? 400 : 200, r || { ok: true });
+    }
+    if (req.method === 'POST' && u.pathname === '/api/leave') {
+      const b = await readBody(req), { room, p } = auth(b);
+      if (!p) return json(res, 200, { ok: true }); // already gone
+      leaveRoom(room, p);
+      return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && u.pathname === '/api/register') { const b = await readBody(req); const r = ACC.register(b.name, b.password, ipOf(req)); return json(res, r.error ? 400 : 200, r); }
     if (req.method === 'POST' && u.pathname === '/api/login') { const b = await readBody(req); const r = ACC.login(b.name, b.password, ipOf(req)); return json(res, r.error ? 400 : 200, r); }
@@ -517,7 +560,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       p.conns.add(res); res.write(`retry: 2000\n\n`); broadcast(room);
       const hb = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 20000);
-      req.on('close', () => { clearInterval(hb); p.conns.delete(res); broadcast(room); });
+      req.on('close', () => { clearInterval(hb); p.conns.delete(res); p.seen = Date.now(); broadcast(room); });
       return;
     }
     // static

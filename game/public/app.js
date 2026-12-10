@@ -27,7 +27,7 @@ function roleHTML(rid, scale = 1, teamMode = true) {
   const r = ROLES[rid]; if (!r) return '';
   const en = S.lang === 'en';
   const team = r.team === 'none' ? (en ? 'NOT DEALT' : 'KHÔNG PHÁT') : !teamMode ? (en ? 'SOLO' : 'MỘT MÌNH') : r.team === 'good' ? (en ? 'GOOD TEAM' : 'PHE THIỆN') : (en ? 'BAD TEAM' : 'PHE ÁC');
-  return `<div class="cw" style="width:${232 * scale}px;height:${325 * scale}px"><div class="card" style="--c:#4B2E5E;transform:scale(${scale})"><div class="hd"><span>${en ? 'ROLE' : 'VAI TRÒ'}</span><span>${team}</span></div><div class="art r">${r.svg}</div><div class="bd"><div class="nm">${esc(en ? r.en : r.vi)}</div><div class="rule"></div><div class="ab">${esc(S.v && S.v.ult && S.v.ult.hard && ultRoleText(rid) ? ultRoleText(rid) : (en ? r.ab_en : r.ab_vi))}</div></div></div></div>`;
+  return `<div class="cw" style="width:${232 * scale}px;height:${325 * scale}px"><div class="card" style="--c:#4B2E5E;transform:scale(${scale})"><div class="hd"><span>${en ? 'ROLE' : 'VAI TRÒ'}</span><span>${team}</span></div><div class="art r">${r.svg}</div><div class="bd"><div class="nm">${esc(en ? r.en : r.vi)}</div><div class="rule"></div><div class="ab">${esc(S.v && S.v.ult && S.v.ult.hard && ultRoleText(rid) ? ultRoleText(rid) : (!(S.v && S.v.ult) && classicRoleText(rid)) || (en ? r.ab_en : r.ab_vi))}</div></div></div></div>`;
 }
 const ACT = {
   counter: { i: '✋', c: '#B3261E', vi: 'Phản đối!', en: 'Counter!', dv: 'Hủy 1 lá hành động vừa chơi. Phản đối được Phản đối.', de: 'Cancels the action card just played. Can be countered.' },
@@ -72,6 +72,15 @@ function ultRoleText(r) {
   };
   return m[r] ? m[r][en ? 1 : 0] : '';
 }
+function classicRoleText(r) { // classic abilities that depend on the server difficulty (cards.json text is the NORMAL preset)
+  const c = S.v && S.v.cfg; if (!c) return '';
+  const en = S.lang === 'en', m = {
+    detective: ['Mỗi vòng: bắt 1 người cho xem 1 lá thuộc 1 loại.' + (c.detRetry ? ' Sai lần đầu không bị loại.' : ' Buộc tội sai là bị loại như mọi người.'), 'Each round: make 1 player show 1 card of a type.' + (c.detRetry ? ' First wrong accusation is free.' : ' A wrong accusation eliminates you, like everyone else.')],
+    police: ['1 lần: bắt giữ 1 người. Đúng Đồng phạm = bạn thắng. ' + (c.policeWrong === 'SAFE' ? 'Sai = bạn mất quyền bắt giữ (không bị loại).' : 'Sai = bạn bị loại.'), 'Once: arrest 1 player. If they are the Accomplice, you win. ' + (c.policeWrong === 'SAFE' ? 'If not, you lose the power (you stay in).' : 'If not, you are out.')],
+    accomplice: [`Xem NGHI PHẠM${c.accWeapon ? ' + HUNG KHÍ' : ''}.${c.accWithhold ? ' 1 lần giấu lá.' : ' Không được giấu lá.'} Từ vòng ${c.accSeizeTeam} (Tự do: ${c.accSeizeFfa}) đoán đúng thì thắng.`, `See SUSPECT${c.accWeapon ? ' + WEAPON' : ''}.${c.accWithhold ? ' Withhold a card once.' : ' Cannot withhold cards.'} From round ${c.accSeizeTeam} (FFA: ${c.accSeizeFfa}) seize the answer to win.`]
+  };
+  return m[r] ? m[r][en ? 1 : 0] : '';
+}
 const cname = id => BY[id] ? esc(LN(BY[id])) : '';
 
 // ---------- network ----------
@@ -83,7 +92,7 @@ async function api(type, data = {}) {
 }
 function saveSession(s) { S.session = s; localStorage.mm_session = JSON.stringify(s); }
 function stopLive() { if (S.es) S.es.close(); S.es = null; if (S.poll) clearInterval(S.poll); S.poll = null; }
-function leave() { stopLive(); S.session = null; S.v = null; S.raw = ''; localStorage.removeItem('mm_session'); render(); }
+function leave() { if (S.session) fetch('/api/leave', { method: 'POST', keepalive: true, body: JSON.stringify({ code: S.session.code, token: S.session.token }) }).catch(() => {}); stopLive(); S.session = null; S.v = null; S.raw = ''; localStorage.removeItem('mm_session'); render(); }
 function applyRaw(txt) {
   if (txt === S.raw) return; S.raw = txt;
   const k = txt.replace(/"(left|turnLeft|ansLeft)":[0-9.]+/g, '"$1":0'); S.recvAt = Date.now();
@@ -188,6 +197,7 @@ function onState() {
   { const la = v.lastAccuse, cur = la ? la.n : 0;
     if (S.seenAcc === undefined || !la) S.seenAcc = cur;
     else if (cur > S.seenAcc) { S.seenAcc = cur; showAccuseScene(la); } }
+  if (v.phase !== 'play' && document.querySelector('#modal .vres')) closeModal(); // stale vote result must not cover the game-over screen
   S.prevPhase = v.phase;
   render();
 }
@@ -203,6 +213,7 @@ function nbLoad() { try { S.nb = JSON.parse(localStorage.getItem(nbKey()) || '{}
 
 // ---------- modals ----------
 function closeModal() { $('#modal').innerHTML = ''; }
+function zoomCard(id) { $('#modal').innerHTML = `<div class="back" onclick="closeModal()"><div class="zoomc">${cardHTML(id, Math.min(1.3, (innerHeight - 120) / 325, (innerWidth - 40) / 232))}<div class="zh">${T('Chạm để đóng', 'Tap to close')}</div></div></div>`; }
 function showHandIntro() {
   const v = S.v; if (!v) return;
   $('#modal').innerHTML = `<div class="back intro"><div class="box wide"><h2>${T('Manh mối trong tay bạn', 'Clues in your hand')}</h2><div class="sub"><b>${T('Không phải đáp án', 'Not the answer')}</b>, ${T('sổ tay đã gạch.', 'already crossed out in your notebook.')}</div><div class="hgrid">${v.hand.map((id, i) => `<div class="hc" style="animation-delay:${i * 0.12}s">${cardHTML(id, innerWidth < 600 ? 0.4 : 0.62)}</div>`).join('')}</div><div class="tipbox"><b>${T('Mẹo:', 'Tip:')}</b> ${T('hỏi về những lá chưa bị gạch.', 'ask about cards that are not crossed out.')}</div><button class="btn big" onclick="closeModal();api('ready');${v.myRole ? 'showRole()' : ''}">${v.myRole ? T('Xem vai trò bí mật', 'See my secret role') : T('Bắt đầu', 'Start')}</button></div></div>`;
@@ -264,15 +275,15 @@ function rcHTML(v) {
   return `<div class="ovl rcw"><div class="ob"><h2>${T('Chuẩn bị bắt đầu', 'Get ready')}</h2><p>${T('Xem bài và vai trò của bạn, rồi bấm Sẵn sàng. Ván bắt đầu khi mọi người sẵn sàng.', 'Check your cards and role, then press Ready. The game starts when everyone is ready.')}</p><div class="rcl">${v.players.map((p, i) => `<div class="rcp ${v.rc.ready[p.id] ? 'ok' : ''}">${avatar(i, 44)}<b>${p.id === v.me ? T('Bạn', 'You') : esc(p.name)}</b><i>${v.rc.ready[p.id] ? '✓ ' + T('Sẵn sàng', 'Ready') : '… ' + T('Đang xem', 'Looking')}</i></div>`).join('')}</div><div class="rcn">${n}/${v.players.length} ${T('sẵn sàng', 'ready')} · <span class="cd" data-cd="rc.left" data-int="1"></span></div>${v.rc.mine ? `<div class="en">${T('Đang chờ những người còn lại…', 'Waiting for the others…')}</div>` : `<button class="btn big" onclick="api('ready')">${T('Sẵn sàng!', "I'm ready!")}</button><div style="margin-top:8px"><button class="btn sec" onclick="showHandIntro()">${T('Xem lại bài', 'Look at my cards again')}</button></div>`}</div></div>`;
 }
 function showVoteResult() {
-  const v = S.v, lv = v.ult && v.ult.lastVote; if (!lv) return;
+  const v = S.v, lv = v.ult && v.ult.lastVote; if (!lv || v.phase !== 'play') return;
   const nm = id => id === v.me ? T('Bạn', 'You') : esc((v.players.find(p => p.id === id) || {}).name);
-  $('#modal').innerHTML = `<div class="back" onclick="closeModal()"><div class="box"><h3>🗳️ ${T('Kết quả họp làng', 'Village vote result')}</h3><table class="tbl">${Object.entries(lv.votes).map(([a, b]) => `<tr><td>${nm(a)}</td><td>→ ${b === 'abstain' ? T('Bỏ qua', 'Abstain') : nm(b)}</td></tr>`).join('')}</table><div class="win" style="font-size:18px;margin-top:10px">${lv.jailed ? T(`${nm(lv.jailed)} bị giam và bị loại!`, `${nm(lv.jailed)} is jailed and out!`) : T('Không ai bị giam.', 'Nobody is jailed.')}</div><div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">OK</button></div></div></div>`;
+  $('#modal').innerHTML = `<div class="back" onclick="closeModal()"><div class="box vres"><h3>🗳️ ${T('Kết quả họp làng', 'Village vote result')}</h3><table class="vtbl">${(() => { const cnt = {}; Object.values(lv.votes).forEach(b => { if (b !== 'abstain') cnt[b] = (cnt[b] || 0) + 1; }); const mx = Math.max(0, ...Object.values(cnt)); return Object.entries(lv.votes).map(([a, b]) => `<tr class="${mx && cnt[b] === mx ? 'top' : ''}"><td>${nm(a)}</td><td>→ ${b === 'abstain' ? T('Bỏ qua', 'Abstain') : `${nm(b)} <small>(${cnt[b]})</small>`}</td></tr>`).join(''); })()}</table><div class="win" style="font-size:18px;margin-top:10px">${lv.jailed ? T(`${nm(lv.jailed)} bị giam và bị loại!`, `${nm(lv.jailed)} is jailed and out!`) : T('Không ai bị giam.', 'Nobody is jailed.')}</div><div style="text-align:center;margin-top:10px"><button class="btn" onclick="closeModal()">OK</button></div></div></div>`;
 }
 function showRules() {
   const v = S.v;
-  if (v && v.ult) {
+  if (v && (v.ult || (v.phase === 'lobby' && v.settings.game === 'ultima'))) {
     const en = S.lang === 'en', P = (a, b) => `<p>${en ? b : a}</p>`;
-    const hard = v.ult.hard;
+    const hard = v.ult ? v.ult.hard : v.settings.ulevel !== 'normal' && v.players.length >= 6;
     const roles = hard ? ['detective', 'forensic', 'police', 'witness', 'villager', 'accomplice'].map(r => `<div style="margin:6px 0"><b>${esc(LN(ROLES[r]))}</b><div>${esc(ultRoleText(r))}</div></div>`).join('') : '';
     const acts = hard ? Object.entries(ACT).map(([t, a]) => `<div style="margin:5px 0">${a.i} <b>${esc(en ? a.en : a.vi)}</b>: ${esc(en ? a.de : a.dv)}</div>`).join('') : '';
     $('#modal').innerHTML = `<div class="back" onclick="if(event.target===this)closeModal()"><div class="box"><h3>Ultima ${hard ? T('Khó', 'Hard') : T('Bình thường', 'Normal')}</h3>
@@ -284,7 +295,7 @@ function showRules() {
     <div style="text-align:center;margin-top:12px"><button class="btn" onclick="closeModal()">OK</button></div></div></div>`;
     return;
   }
-  const rs = ['detective', 'witness', 'reporter', 'police', 'innocent', 'accomplice', 'murderer'].map(id => `<div style="margin:8px 0"><b>${esc(LN(ROLES[id]))}</b><div>${esc(S.lang === 'en' ? ROLES[id].ab_en : ROLES[id].ab_vi)}</div></div>`).join('');
+  const rs = ['detective', 'witness', 'reporter', 'police', 'innocent', 'accomplice', 'murderer'].map(id => `<div style="margin:8px 0"><b>${esc(LN(ROLES[id]))}</b><div>${esc(classicRoleText(id) || (S.lang === 'en' ? ROLES[id].ab_en : ROLES[id].ab_vi))}</div></div>`).join('');
   $('#modal').innerHTML = `<div class="back" onclick="if(event.target===this)closeModal()"><div class="box"><h3>${T('Luật chơi', 'How to play')}</h3>
   <p>${T('Mỗi lượt: đưa ra một giả thuyết (nghi phạm + hung khí + địa điểm). Người kế tiếp có ít nhất một lá trùng sẽ bí mật cho bạn xem 1 lá. Khi chắc chắn, buộc tội: đúng thì thắng, sai thì bị loại (vẫn phải cho xem bài). Mỗi lượt có 45 giây; hết giờ lượt tự chuyển (đồng hồ dừng khi đang trả lời giả thuyết).', 'Each turn: make a suggestion (suspect + weapon + location). The next player holding a matching card secretly shows you one. When you are sure, accuse: right wins, wrong eliminates you (you still show cards). Each turn lasts 45 seconds; when time runs out the turn passes automatically (the clock pauses while a suggestion is being answered).')}</p>
   <p>${v && v.rolesOn && !v.teamMode ? T('Chế độ Một mình: không chia phe. Ai buộc tội đúng đầu tiên thắng một mình; sai thì bị loại. Còn lại một người cuối cùng thì người đó thắng. Hết số vòng mà chưa ai đúng thì không ai thắng. Vai trò vẫn có quyền như bình thường.', 'Free-for-all: no teams. The first correct accusation wins alone; a wrong one eliminates you. The last player standing wins. If the round limit passes, nobody wins. Roles keep their powers.') : T('Có vai trò: phe Thiện thắng khi có người buộc tội đúng. Đồng phạm thắng nếu hết số vòng mà chưa ai đúng, nếu phe Thiện bị loại hết, hoặc nếu Đồng phạm tự đoán đúng đáp án (chiếm đáp án). Đồng phạm bị loại thì phe Thiện thắng.', 'With roles: Good wins on a correct accusation. The Accomplice wins if the round limit passes, all Good players are out, or the Accomplice seizes the right answer. If the Accomplice is eliminated, Good wins.')}</p>${rs}
@@ -318,8 +329,8 @@ function computeNB(useManual = true) {
   for (let it = 0; it < 6; it++) {
     let ch = false;
     const mark = (c, p, val) => { if (!cells[c][p]) { cells[c][p] = val; ch = true; } };
-    // passed = does not hold any of the three
-    hist.forEach(h => h.passed.forEach(p => [h.s, h.w, h.l].forEach(c => { if (cells[c][p] !== 'has') mark(c, p, 'no'); })));
+    // passed = does not hold any of the three (a False-testimony pass proves nothing)
+    hist.forEach(h => h.passed.forEach(p => { if (!(h.ft || []).includes(p)) [h.s, h.w, h.l].forEach(c => { if (cells[c][p] !== 'has') mark(c, p, 'no'); }); }));
     // known holder => everyone else no
     all.forEach(c => { if (holder[c]) P.forEach(p => { if (p.id !== holder[c]) mark(c, p.id, 'no'); }); });
     // solution cards: nobody holds them
@@ -335,11 +346,12 @@ function computeNB(useManual = true) {
       else cand.forEach(c => { if (!cells[c][d]) { cells[c][d] = 'maybe'; ch = true; } });
     });
     // a card nobody can hold (all players no) => answer
-    all.forEach(c => { if (!holder[c] && !solved[c] && P.every(p => cells[c][p.id] === 'no')) { solved[c] = true; ch = true; } });
+    const secCat = c => (v.secrets || []).some(x => x[0] === c[0] && x !== c); // never star a card against a role secret
+    all.forEach(c => { if (!holder[c] && !solved[c] && !secCat(c) && P.every(p => cells[c][p.id] === 'no')) { solved[c] = true; ch = true; } });
     // last unknown in category => answer
     for (const k of ['s', 'w', 'l']) {
       const un = CARDS[k].map(c => c.id).filter(c => !holder[c]);
-      if (un.length === 1 && !solved[un[0]]) { solved[un[0]] = true; ch = true; }
+      if (un.length === 1 && !solved[un[0]] && !secCat(un[0])) { solved[un[0]] = true; ch = true; }
     }
     if (!ch) break;
   }
@@ -477,7 +489,7 @@ function themeNow() { return (S.v && S.v.settings && THEMES[S.v.settings.theme])
 function setSettings() {
   const m = document.querySelector('input[name=mode]:checked'), g = document.querySelector('input[name=game]:checked'), l = document.querySelector('input[name=ulevel]:checked');
   const th = document.querySelector('input[name=theme]:checked');
-  api('settings', { theme: th ? th.value : 'classic', roles: $('#roles') ? $('#roles').checked : true, mode: m ? m.value : 'team', maxRounds: $('#rounds') ? $('#rounds').value : 8, game: g ? g.value : 'classic', ulevel: l ? l.value : 'hard' });
+  api('settings', { theme: th ? th.value : 'classic', roles: $('#roles') ? $('#roles').checked : true, mode: m ? m.value : 'team', maxRounds: $('#rounds') ? $('#rounds').value : S.v.settings.maxRounds, game: g ? g.value : 'classic', ulevel: l ? l.value : 'hard' });
 }
 
 // ---------- views ----------
@@ -646,24 +658,24 @@ function playView() {
       } else if (pd.disprover === v.me) main += `<div class="panel" style="border-color:var(--gold)"><h3>${T(`Thám tử ${esc(sn)} yêu cầu bạn cho xem 1 lá ${CATN[pd.cat][0].toLowerCase()}`, `Detective ${esc(sn)} wants to see 1 ${CATN[pd.cat][1].toLowerCase().replace(/s$/, '')} card`)}</h3><div class="lab">${T('CHỌN 1 LÁ ĐỂ BÍ MẬT CHO XEM', 'PICK 1 CARD TO SHOW SECRETLY')}</div><div class="cards">${pd.match.map(id => cardHTML(id, 0.6, 'pick', `show('${id}')`)).join('')}</div></div>`;
       else if (pd.cat) main += `<div class="panel">${T(`Thám tử ${esc(sn)} đang yêu cầu ${esc(dn2)} cho xem 1 lá ${CATN[pd.cat][0].toLowerCase()}…`, `Detective ${esc(sn)} is making ${esc(dn2)} show a ${CATN[pd.cat][1].toLowerCase().replace(/s$/, '')} card…`)}</div>`;
     } else if (pd.disprover === v.me) {
-      main += `<div class="panel" style="border-color:var(--gold)"><h3>${T(`${esc(sn)} đang hỏi bạn!`, `${esc(sn)} is asking you!`)} ${v.ult ? '<span class="cd" data-cd="ult.ansLeft" data-int="1"></span>' : ''}</h3><div class="lab">${T('CHỌN 1 LÁ ĐỂ BÍ MẬT CHO XEM', 'PICK 1 CARD TO SHOW SECRETLY')}</div><div class="cards">${pd.match.map(id => cardHTML(id, 0.6, 'pick', `show('${id}')`)).join('')}</div>${v.ult && v.ult.hard && v.myRole !== 'detective' && v.ult.myActs.some(a => atype(a) === 'false') ? `<div style="margin-top:10px"><button class="btn sec" onclick="falseNow()">🤥 ${T('Dùng Lời khai giả: không cho xem gì', 'Use False testimony: show nothing')}</button></div>` : ''}${pd.canLie ? `<div style="margin-top:10px"><button class="btn sec" onclick="lie()">${T('Giấu lá (Đồng phạm, 1 lần): nói không có', 'Withhold (Accomplice, once): say none')}</button></div>` : ''}</div>`;
+      main += `<div class="panel" style="border-color:var(--gold)"><h3>${T(`${esc(sn)} đang hỏi bạn!`, `${esc(sn)} is asking you!`)} ${v.ult ? '<span class="cd" data-cd="ult.ansLeft" data-int="1"></span>' : pd.ansLeft !== undefined ? '<span class="cd" data-cd="pending.ansLeft" data-int="1"></span>' : ''}</h3><div class="lab">${T('CHỌN 1 LÁ ĐỂ BÍ MẬT CHO XEM', 'PICK 1 CARD TO SHOW SECRETLY')}</div><div class="cards">${pd.match.map(id => cardHTML(id, 0.6, 'pick', `show('${id}')`)).join('')}</div>${v.ult && v.ult.hard && v.myRole !== 'detective' && v.ult.myActs.some(a => atype(a) === 'false') ? `<div style="margin-top:10px"><button class="btn sec" onclick="falseNow()">🤥 ${T('Dùng Lời khai giả: không cho xem gì', 'Use False testimony: show nothing')}</button></div>` : ''}${pd.canLie ? `<div style="margin-top:10px"><button class="btn sec" onclick="lie()">${T('Giấu lá (Đồng phạm, 1 lần): nói không có', 'Withhold (Accomplice, once): say none')}</button></div>` : ''}</div>`;
     }
   }
-  let actionBar = '';
+  let actionBar = '', pwrH = '';
   const uw = v.ult && v.ult.window, ubusy = v.ult && (v.ult.sub !== 'turn' || uw);
   if (myTurn && !pd && !ubusy) {
     const seize = v.teamMode && v.myRole === 'accomplice', left = v.turn.max - v.turn.suggests;
     if (S.wiz) main = wizHTML(v);
     else {
-      main += `<div class="bigturn"><div class="bt-av">${avatar(v.players.findIndex(p => p.id === v.me), 96)}</div><div class="bt-t">${T('Lượt của bạn', 'Your turn')}</div></div>`;
-      main += `<div class="pwr">${powerHTML(v)}</div>`;
-      actionBar = `<div class="abar"><button class="btn sec" onclick="toggleNB()">${T('Sổ tay', 'Notebook')}</button><button class="btn" onclick="wizOpen('suggest')" ${left <= 0 ? 'disabled' : ''}>${T('Đặt giả thuyết', 'Suggest')}${left > 1 ? ` (${left})` : ''}</button><button class="btn red" onclick="wizOpen('accuse')">${seize ? T('Chiếm đáp án', 'Seize') : T('Buộc tội', 'Accuse')}</button><button class="btn sec" onclick="doEnd()">${T('Kết thúc lượt', 'End turn')}</button></div>`;
+      pwrH = powerHTML(v); // role power lives in the bottom dock now (render only)
+      actionBar = `<div class="abar"><div class="dk-turn">${T('Lượt của bạn!', 'Your turn!')} <span class="cd" data-cd="turnLeft" data-int="1"></span></div>${pwrH.includes('<button') ? `<button class="btn sec pwtg ${S.pwOpen ? 'on' : ''}" onclick="S.pwOpen=!S.pwOpen;render()">⚡ ${T('Quyền', 'Power')}</button>` : ''}<button class="btn sec" onclick="toggleNB()">${T('Sổ tay', 'Notebook')}</button><button class="btn" onclick="wizOpen('suggest')" ${left <= 0 ? 'disabled' : ''}>${T('Đặt giả thuyết', 'Suggest')}${left > 1 ? ` (${left})` : ''}</button><button class="btn red" onclick="wizOpen('accuse')">${seize ? T('Chiếm đáp án', 'Seize') : T('Buộc tội', 'Accuse')}</button><button class="btn sec" onclick="doEnd()">${T('Kết thúc lượt', 'End turn')}</button></div>`;
     }
   } else if (S.wiz) S.wiz = null;
-  const nC = v.hand.length + v.secrets.length, avail = Math.min(innerWidth - (S.nbOpen ? 460 : 70), 1100), tsc = Math.max(0.3, Math.min(0.5, (avail - 60 - (nC - 1) * 8 - (v.secrets.length ? 24 : 0)) / (Math.max(nC, 1) * 232)));
-  const tray = `<div class="tray"><div class="tab">${T('MẢNH BÀI CỦA BẠN', 'YOUR CARDS')} (${v.hand.length})</div>${v.myRole ? `<button class="pill rolebtn" onclick="showRole()">${T('Vai trò của tôi', 'My role')}</button>` : ''}
-  <div class="trow"><div class="cards">${v.hand.map(id => cardHTML(id, tsc)).join('')}</div>
-  ${v.secrets.length ? `<div class="sec"><div class="lab">${T('BÍ MẬT TỪ VAI TRÒ', 'SECRET FROM ROLE')}</div><div class="cards">${v.secrets.map(id => cardHTML(id, tsc)).join('')}</div></div>` : ''}</div></div>`;
+  // docked hand: small cards with a readable caption, tap/click to enlarge (render only)
+  const tsc = innerWidth < 700 ? 0.27 : 0.36, dkC = id => `<button class="dkc" onclick="zoomCard('${id}')" title="${cname(id)}">${cardHTML(id, tsc)}<i>${cname(id)}</i></button>`;
+  const tray = `<div class="tray dk-hand"><div class="tab">${T('BÀI CỦA BẠN', 'YOUR CARDS')} (${v.hand.length})</div>${v.myRole ? `<button class="pill rolebtn" onclick="showRole()">${T('Vai trò', 'My role')}</button>` : ''}
+  <div class="trow"><div class="cards">${v.hand.map(dkC).join('')}</div>
+  ${v.secrets.length ? `<div class="sec"><div class="lab">${T('BÍ MẬT VAI TRÒ', 'ROLE SECRET')}</div><div class="cards">${v.secrets.map(dkC).join('')}</div></div>` : ''}</div></div>`;
   const nbPanel = S.nbOpen ? `<aside class="nbp"><div class="nbin"><div class="nbtop"><h3>${T('Sổ tay', 'Notebook')}</h3><div class="nbtabs"><button class="${S.nbTab !== 'hist' ? 'on' : ''}" onclick="S.nbTab='notes';render()">${T('Manh mối', 'Clues')}</button><button class="${S.nbTab === 'hist' ? 'on' : ''}" onclick="S.nbTab='hist';render()">${T('Lịch sử', 'History')} ${(v.hist || []).length}</button></div><button class="pill" onclick="toggleNB()">✕</button></div>${S.nbTab === 'hist' ? histHTML() : notebookHTML()}</div></aside>` : '';
   const info = v.ult ? `<span class="pill">Ultima ${v.ult.hard ? T('Khó', 'Hard') : T('Thường', 'Normal')}</span>${v.ult.hard ? `<span class="pill">📚 ${T('Chồng', 'Pile')} ${v.ult.pile}</span>` : ''}${v.turnLeft !== undefined ? `<span class="pill">⏱ <span class="cd" data-cd="turnLeft" data-int="1"></span></span>` : ''}` : `<span class="pill team">${v.teamMode ? T('Đội', 'Team') : T('Một mình', 'Solo')}</span>${v.turnLeft !== undefined ? `<span class="pill">⏱ <span class="cd" data-cd="turnLeft" data-int="1"></span></span>` : ''}`;
   let actTray = '', ovl = '';
@@ -684,11 +696,11 @@ function playView() {
       const vt = v.ult.vote;
       ovl += `<div class="ovl vote"><div class="ob"><h2>🗳️ ${T('Họp làng', 'Village meeting')}</h2><div class="cdbig"><span class="cd" data-cd="ult.vote.left" data-int="1"></span></div><p>${T('Cần hơn một nửa số người còn lại cùng chọn 1 người để giam. Hòa phiếu hoặc bỏ qua: không ai bị giam.', 'More than half of the remaining players must pick the same person to jail them. Tie or abstain: nobody is jailed.')}</p>${vt.can ? `<div class="tgl">${v.players.map((p, i) => p.id !== v.me && !p.elim ? `<button class="btn sec ${vt.mine === p.id ? 'sel' : ''}" onclick="voteFor('${p.id}')">${avatar(i, 26)} ${esc(p.name)}</button>` : '').join('')}<button class="btn sec ${vt.mine === 'abstain' ? 'sel' : ''}" onclick="voteFor('abstain')">${T('Bỏ qua', 'Abstain')}</button></div>` : `<div class="en">${me.elim ? T('Bạn đã bị loại: chỉ được xem.', 'You are out: spectate only.') : T('Đồng phạm chưa được bỏ phiếu trước vòng 5 (tự động Bỏ qua).', 'Accomplices cannot vote before round 5 (auto Abstain).')}</div>`}<div class="en" style="margin-top:10px">${T('Đã bỏ phiếu', 'Voted')}: ${vt.voted.length}/${v.players.filter(p => !p.elim).length}</div></div></div>`;
     }
-    if (v.ult.lastVote && S.seenVote !== v.ult.lastVote.round + ':' + v.round) { S.seenVote = v.ult.lastVote.round + ':' + v.round; setTimeout(showVoteResult, 50); }
+    if (v.ult.lastVote && S.seenVote !== v.ult.lastVote.round + ':' + v.hand.join()) { S.seenVote = v.ult.lastVote.round + ':' + v.hand.join(); setTimeout(showVoteResult, 50); } // once per vote (not again every new round)
   }
   if (v.rc) ovl = rcHTML(v);
   const hint = v.ult && v.ult.hint ? `<div class="hintbar">🕵️ ${T('Gợi ý Nhân chứng: hung thủ là', 'Witness hint: the murderer is')} <b>${v.ult.hint.map(id => cname(id)).join(` ${T('hoặc', 'or')} `)}</b></div>` : '';
-  return `<div class="felt ${S.nbOpen ? 'withnb' : ''}">${nbPanel}<div class="tbl"><div class="rcorner ${v.maxRounds && v.round >= v.maxRounds ? 'last' : ''}"><small>${T('VÒNG', 'ROUND')}</small><b>${v.round}${v.maxRounds ? `<i>/${v.maxRounds}</i>` : ''}</b></div><div class="top2">${topBar()}<div class="r2">${info}${S.nbOpen ? '' : `<button class="pill on" onclick="toggleNB()">${T('Sổ tay', 'Notebook')}</button>`}</div></div><div class="pstrip">${strip}</div>${hint}${main}${tray}${actTray}${actionBar}</div>${ovl}</div>`;
+  return `<div class="felt ${S.nbOpen ? 'withnb' : ''}">${nbPanel}<div class="tbl"><div class="rcorner ${v.maxRounds && v.round >= v.maxRounds ? 'last' : ''}"><small>${T('VÒNG', 'ROUND')}</small><b>${v.round}${v.maxRounds ? `<i>/${v.maxRounds}</i>` : ''}</b></div><div class="top2">${topBar()}<div class="r2">${info}${S.nbOpen ? '' : `<button class="pill on" onclick="toggleNB()">${T('Sổ tay', 'Notebook')}</button>`}</div></div><div class="pstrip">${strip}</div>${hint}${main}${S.wiz || v.over ? '' : `<div class="dock ${myTurn ? 'me' : ''} ${S.pwOpen ? 'pwopen' : ''}">${pwrH && actionBar ? `<div class="dk-pwr"><span class="lab">${T('QUYỀN VAI TRÒ', 'ROLE POWER')}</span>${pwrH}</div>` : ''}<div class="dk-row">${tray}${actTray}${actionBar || `<div class="abar wait"><span class="dkw">${me.elim ? T('Bạn đã bị loại: chỉ được xem', 'You are out: spectating') : pd && pd.disprover === v.me ? T('Chọn 1 lá ở trên để cho xem', 'Pick a card above to show') : T(`Đang chờ: lượt của ${(v.players.find(p => p.id === v.turnId) || {}).name || '…'}`, `Waiting: ${(v.players.find(p => p.id === v.turnId) || {}).name || '…'}'s turn`)}</span>${S.nbOpen ? '' : `<button class="btn sec" onclick="toggleNB()">${T('Sổ tay', 'Notebook')}</button>`}</div>`}</div></div>`}</div>${ovl}</div>`;
 }
 function recTab(t) { S.recTab = t; render(); }
 function overView(v) {
@@ -724,6 +736,7 @@ function render() {
   else html = playView();
   app.innerHTML = html;
   if (focus && $('#' + focus)) $('#' + focus).focus();
+  const dk = document.querySelector('.dock'); document.documentElement.style.setProperty('--dockh', (dk ? dk.offsetHeight : 0) + 'px'); // keep table content clear of the docked hand
 }
 
 let THEMES = {}, BASEC = {};
